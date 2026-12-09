@@ -17,7 +17,7 @@ import { useAuthStore } from "@/store/authStore"
 
 type Detail = {
   id: string; name: string; description: string; summary?: string | null; problems?: string | null
-  status: string; objectives?: string[]; deliverables?: string[]; cycle?: string | null; academic_period?: string | null
+  status: string; objectives?: string[]; previousObjectives?: string[]; deliverables?: string[]; cycle?: string | null; academic_period?: string | null
   careerId: string; career?: Career | null; level?: number | null; modality?: Modality
   createdBy: string | null; user?: { id: string; name: string } | null
   parentId?: string | null; parent?: { id: string; name: string } | null; _count?: { branches: number }
@@ -146,8 +146,13 @@ export default function ProjectDetailPage() {
             <Section title="Resumen" icon={FileText}><p className="whitespace-pre-wrap break-words text-slate-700">{p.summary}</p></Section>
           )}
           {!!p.objectives?.length && (
-            <Section title="Objetivos" icon={Target}>
+            <Section title={p.previousObjectives?.length ? "Objetivos de esta etapa" : "Objetivos"} icon={Target}>
               <ul className="list-disc space-y-1 pl-5 text-slate-700">{p.objectives.map((o, i) => <li key={i} className="break-words">{o}</li>)}</ul>
+            </Section>
+          )}
+          {!!p.previousObjectives?.length && (
+            <Section title="Objetivos de etapas anteriores" icon={Target}>
+              <ul className="list-disc space-y-1 pl-5 text-slate-500">{p.previousObjectives.map((o, i) => <li key={i} className="break-words">{o}</li>)}</ul>
             </Section>
           )}
           {(deliverables.length > 0 || links.length > 0) && (
@@ -187,7 +192,7 @@ export default function ProjectDetailPage() {
               </ul>
             ) : <p className="text-sm text-slate-500">Sin estudiantes asignados.</p>}
           </Section>
-          <Section title="Tecnologías" icon={Target}>
+          <Section title="Habilidades o palabras clave" icon={Target}>
             {skills.length ? <div className="flex flex-wrap gap-2">{skills.map((s) => <Badge key={s.id} className="bg-slate-100 text-slate-900 hover:bg-slate-200">{s.name}</Badge>)}</div>
               : <p className="text-sm text-slate-500">Sin tecnologías registradas.</p>}
           </Section>

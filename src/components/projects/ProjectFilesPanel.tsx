@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ExternalLink, FileText, Github, Link2, Loader2, Lock, Play, Star, Trash2, Upload } from "lucide-react"
+import { ExternalLink, FilePlus2, FileText, Github, Link2, Loader2, Lock, Play, Star, Trash2, Upload, X } from "lucide-react"
 import api from "@/api/axios"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { apiError, selectCls } from "@/lib/types"
 
-type Doc = { id: string; kind: string; originalName: string; size: number; createdAt: string; uploadedBy?: { name: string } | null }
+type Doc = { id: string; kind: string; title?: string | null; description?: string | null; originalName: string; size: number; createdAt: string; uploadedBy?: { name: string } | null }
 type LinkRow = { id: string; type: string; label: string | null; url: string; ref: string | null; isFinal: boolean }
 type P = { id: string; createdBy: string | null; status: string }
 
 const KIND: Record<string, string> = { informe: "Informe", presentacion: "Presentación", otro: "Otro" }
 const TYPE: Record<string, string> = { repositorio: "Repositorio", demo: "Demo en línea", video: "Video", otro: "Otro" }
 const MAX_MB = 20
+const MAX_FILES = 10
+/** Documento elegido y aún no subido: el docente le pone título, tipo y descripción. */
+type Pending = { file: File; title: string; kind: string; description: string; error?: string }
+const baseName = (n: string) => n.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim()
 
 const size = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "") } catch { return u } }
@@ -36,7 +40,7 @@ export function ProjectFilesPanel({ project, canEdit, isAdmin }: { project: P; c
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [err, setErr] = useState("")
-  const [kind, setKind] = useState("informe")
+  const [pending, setPending] = useState<Pending[]>([])
   const [lt, setLt] = useState("repositorio"); const [lurl, setLurl] = useState(""); const [llabel, setLlabel] = useState("")
   const [lref, setLref] = useState(""); const [lfinal, setLfinal] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -50,20 +54,49 @@ export function ProjectFilesPanel({ project, canEdit, isAdmin }: { project: P; c
   }, [project.id])
   useEffect(() => { setLoading(true); setErr(""); load() }, [load])
 
-  const upload = async (file?: File) => {
-    if (!file) return
+  /** Agrega los PDF elegidos a la lista de pendientes (se suben al confirmar). */
+  const pick = (files: FileList | null) => {
     setErr("")
-    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return setErr("Solo se permiten archivos PDF.")
-    if (file.size > MAX_MB * 1048576) return setErr(`El PDF supera el máximo de ${MAX_MB} MB.`)
-    const fd = new FormData(); fd.append("kind", kind); fd.append("file", file)
-    setBusy(true); setProgress(0)
-    try {
-      await api.post(`/api/projects/${project.id}/documents`, fd, {
-        headers: { "Content-Type": "multipart/form-data" },
-        onUploadProgress: (e) => setProgress(e.total ? Math.round((e.loaded / e.total) * 100) : null),
-      })
-      await load()
-    } catch (e) { setErr(apiError(e)) } finally { setBusy(false); setProgress(null); if (fileRef.current) fileRef.current.value = "" }
+    const chosen = Array.from(files || [])
+    if (fileRef.current) fileRef.current.value = ""
+    const bad = chosen.filter((f) => !/\.pdf$/i.test(f.name) && f.type !== "application/pdf")
+    const big = chosen.filter((f) => f.size > MAX_MB * 1048576)
+    const ok = chosen.filter((f) => !bad.includes(f) && !big.includes(f))
+    const msgs: string[] = []
+    if (bad.length) msgs.push(`Solo se permiten PDF: se omitió ${bad.map((f) => `«${f.name}»`).join(", ")}.`)
+    if (big.length) msgs.push(`Superan ${MAX_MB} MB: ${big.map((f) => `«${f.name}»`).join(", ")}.`)
+    setPending((p) => {
+      const room = MAX_FILES - p.length
+      if (ok.length > room) msgs.push(`Puedes subir hasta ${MAX_FILES} documentos a la vez.`)
+      return [...p, ...ok.slice(0, Math.max(0, room)).map((file) => ({ file, title: baseName(file.name), kind: "informe", description: "" }))]
+    })
+    if (msgs.length) setErr(msgs.join(" "))
+  }
+  const edit = (i: number, patch: Partial<Pending>) => setPending((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+
+  /** Sube los pendientes uno por uno; los que fallan quedan en la lista con su error. */
+  const uploadAll = async () => {
+    if (!pending.length) return
+    if (pending.some((x) => !x.title.trim())) return setErr("Cada documento necesita un título.")
+    setErr(""); setBusy(true)
+    const failed: Pending[] = []
+    for (const [i, x] of pending.entries()) {
+      const fd = new FormData()
+      fd.append("kind", x.kind); fd.append("title", x.title.trim())
+      if (x.description.trim()) fd.append("description", x.description.trim())
+      fd.append("file", x.file)
+      setProgress(0)
+      try {
+        await api.post(`/api/projects/${project.id}/documents`, fd, {
+          headers: { "Content-Type": "multipart/form-data" },
+          onUploadProgress: (e) => setProgress(e.total ? Math.round(((i + e.loaded / e.total) / pending.length) * 100) : null),
+        })
+      } catch (e) { failed.push({ ...x, error: apiError(e) }) }
+    }
+    setPending(failed)
+    if (failed.length) setErr(`${pending.length - failed.length} de ${pending.length} documentos subidos. Revisa los que quedaron en la lista.`)
+    await load()
+    setBusy(false); setProgress(null)
   }
 
   const open = async (d: Doc, inline: boolean) => {
@@ -83,7 +116,7 @@ export function ProjectFilesPanel({ project, canEdit, isAdmin }: { project: P; c
   }
 
   const removeDoc = async (d: Doc) => {
-    if (!window.confirm(`¿Eliminar «${d.originalName}»?`)) return
+    if (!window.confirm(`¿Eliminar «${d.title || d.originalName}»?`)) return
     try { await api.delete(`/api/projects/${project.id}/documents/${d.id}`); await load() } catch (e) { setErr(apiError(e)) }
   }
 
@@ -117,26 +150,56 @@ export function ProjectFilesPanel({ project, canEdit, isAdmin }: { project: P; c
               <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <FileText className="size-4 text-brand-600" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-900" title={d.originalName}>{d.originalName}</p>
-                  <p className="text-[11px] text-slate-500">{KIND[d.kind] || d.kind} · {size(d.size)}{d.uploadedBy ? ` · ${d.uploadedBy.name}` : ""} · {new Date(d.createdAt).toLocaleDateString("es-EC")}</p>
+                  <p className="truncate text-sm font-medium text-slate-900" title={d.originalName}>{d.title || d.originalName}</p>
+                  {d.description && <p className="whitespace-pre-wrap break-words text-xs text-slate-600">{d.description}</p>}
+                  <p className="text-[11px] text-slate-500">{KIND[d.kind] || d.kind} · {d.title ? `${d.originalName} · ` : ""}{size(d.size)} · agregado{d.uploadedBy ? ` por ${d.uploadedBy.name}` : ""} el {new Date(d.createdAt).toLocaleDateString("es-EC")}</p>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={() => open(d, true)}>Abrir</Button>
                 <Button type="button" variant="outline" size="sm" onClick={() => open(d, false)}>Descargar</Button>
-                {!lock && <Button type="button" variant="ghost" size="icon" aria-label={`Eliminar ${d.originalName}`} className="text-red-600 hover:bg-red-50" onClick={() => removeDoc(d)}><Trash2 className="size-4" /></Button>}
+                {!lock && <Button type="button" variant="ghost" size="icon" aria-label={`Eliminar ${d.title || d.originalName}`} className="text-red-600 hover:bg-red-50" onClick={() => removeDoc(d)}><Trash2 className="size-4" /></Button>}
               </li>
             ))}
           </ul>
         )}
         {!lock && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <select aria-label="Tipo de documento" className={`${selectCls} w-40`} value={kind} onChange={(e) => setKind(e.target.value)}>
-              {Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
-            <Button type="button" size="sm" className="gap-1.5" disabled={busy} onClick={() => fileRef.current?.click()}>
-              <Upload className="size-4" /> {progress !== null ? `Subiendo ${progress}%` : "Subir PDF"}
-            </Button>
-            <span className="text-[11px] text-slate-500">Máximo {MAX_MB} MB por archivo.</span>
+          <div className="mt-3 space-y-3">
+            {pending.length > 0 && (
+              <ul className="space-y-3">
+                {pending.map((x, i) => (
+                  <li key={`${x.file.name}-${i}`} className="space-y-2 rounded-md border border-dashed border-slate-300 bg-white p-3">
+                    <div className="flex items-center gap-2">
+                      <FileText className="size-4 shrink-0 text-slate-400" />
+                      <p className="min-w-0 flex-1 truncate text-xs text-slate-500" title={x.file.name}>{x.file.name} · {size(x.file.size)}</p>
+                      <Button type="button" variant="ghost" size="icon" disabled={busy} aria-label={`Quitar ${x.file.name}`} onClick={() => setPending((p) => p.filter((_, j) => j !== i))}><X className="size-4" /></Button>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">
+                      <div className="space-y-1"><Label htmlFor={`d-title-${i}`}>Título</Label>
+                        <Input id={`d-title-${i}`} value={x.title} maxLength={150} disabled={busy} onChange={(e) => edit(i, { title: e.target.value })} /></div>
+                      <div className="space-y-1"><Label htmlFor={`d-kind-${i}`}>Tipo</Label>
+                        <select id={`d-kind-${i}`} className={selectCls} value={x.kind} disabled={busy} onChange={(e) => edit(i, { kind: e.target.value })}>
+                          {Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                        </select></div>
+                    </div>
+                    <div className="space-y-1"><Label htmlFor={`d-desc-${i}`}>Descripción (opcional)</Label>
+                      <textarea id={`d-desc-${i}`} rows={2} maxLength={1000} disabled={busy} value={x.description} onChange={(e) => edit(i, { description: e.target.value })}
+                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" /></div>
+                    {x.error && <p className="text-xs text-red-600">{x.error}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <input ref={fileRef} type="file" multiple accept="application/pdf,.pdf" className="hidden" onChange={(e) => pick(e.target.files)} />
+              <Button type="button" size="sm" variant={pending.length ? "outline" : "default"} className="gap-1.5" disabled={busy || pending.length >= MAX_FILES} onClick={() => fileRef.current?.click()}>
+                <FilePlus2 className="size-4" /> {pending.length ? "Agregar más PDF" : "Elegir PDF"}
+              </Button>
+              {pending.length > 0 && (
+                <Button type="button" size="sm" className="gap-1.5" disabled={busy} onClick={uploadAll}>
+                  <Upload className="size-4" /> {progress !== null ? `Subiendo ${progress}%` : `Subir ${pending.length} documento${pending.length === 1 ? "" : "s"}`}
+                </Button>
+              )}
+              <span className="text-[11px] text-slate-500">Puedes elegir varios a la vez. Máximo {MAX_MB} MB por archivo.</span>
+            </div>
           </div>
         )}
       </div>

@@ -35,8 +35,11 @@ export default function PeriodsAdmin() {
   const create = async () => {
     setBusy(true)
     try {
-      await api.post("/api/period", { startMonth: sm, startYear: sy, endMonth: em, endYear: ey })
-      flash(true, `Período «${preview}» creado.`); await load()
+      const { data } = await api.post<{ copiedFrom: string | null; copiedAssignments: number }>("/api/period", { startMonth: sm, startYear: sy, endMonth: em, endYear: ey })
+      flash(true, data.copiedFrom
+        ? `Período «${preview}» creado. Se copiaron ${data.copiedAssignments} asignaciones de docentes de «${data.copiedFrom}».`
+        : `Período «${preview}» creado.`)
+      await load()
     } catch (e) { flash(false, apiError(e)) } finally { setBusy(false) }
   }
   const activate = async (p: Period) => {

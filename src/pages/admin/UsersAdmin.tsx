@@ -13,8 +13,8 @@ import { apiError, selectCls, type AppUser, type Career, type Paged, type Role }
 import { DEFAULT_PASSWORD } from "@/lib/password"
 import { useAuthStore } from "@/store/authStore"
 
-type Form = { name: string; email: string; role: string; careerId: string; reset: boolean }
-const EMPTY: Form = { name: "", email: "", role: "TEACHER", careerId: "", reset: false }
+type Form = { name: string; email: string; role: string; careerId: string; reset: boolean; active: boolean }
+const EMPTY: Form = { name: "", email: "", role: "TEACHER", careerId: "", reset: false, active: true }
 const LIMIT = 10
 
 const ROLE_PILL: Record<string, string> = {
@@ -67,7 +67,7 @@ export default function UsersAdmin() {
   const openCreate = () => { setForm({ ...EMPTY, careerId: careers[0]?.id || "" }); setFormErr(""); setEditing(null); setDialog("create") }
   const openEdit = (u: AppUser) => {
     setEditing(u); setFormErr("")
-    setForm({ name: u.name, email: u.email, role: u.role?.name || "TEACHER", careerId: u.careerId, reset: false })
+    setForm({ name: u.name, email: u.email, role: u.role?.name || "TEACHER", careerId: u.careerId, reset: false, active: u.active !== false })
     setDialog("edit")
   }
 
@@ -86,6 +86,7 @@ export default function UsersAdmin() {
           name: form.name.trim(), email: form.email.trim(), roleId: roleId(form.role), careerId: form.careerId,
         }
         if (form.reset) body.resetPassword = true
+        if (form.active !== (editing.active !== false)) body.active = form.active
         await api.patch(`/api/users/${editing.id}/admin`, body)
         flash(true, "Cambios guardados.")
       }
@@ -117,7 +118,7 @@ export default function UsersAdmin() {
         open={bulkOpen}
         onOpenChange={setBulkOpen}
         careers={careers}
-        onDone={(n) => { flash(true, `Carga completada: ${n} docente${n === 1 ? "" : "s"} registrado${n === 1 ? "" : "s"}.`); setPage(1); load() }}
+        onDone={(r) => { flash(true, `Carga completada: ${r.created} nuevo${r.created === 1 ? "" : "s"} y ${r.updated} actualizado${r.updated === 1 ? "" : "s"}.`); setPage(1); load() }}
       />
 
       {msg && <div role="status" className={`rounded-lg border px-4 py-2.5 text-sm ${msg.ok ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-red-200 bg-red-50 text-red-700"}`}>{msg.text}</div>}
@@ -148,7 +149,7 @@ export default function UsersAdmin() {
             <tbody className="divide-y divide-slate-200">
               {rows.map((u) => (
                 <tr key={u.id}>
-                  <td className="px-4 py-3"><div className="flex items-center gap-3"><InitialsAvatar name={u.name} /><div className="min-w-0"><p className="truncate font-medium text-slate-900">{u.name}{u.id === me && <span className="ml-2 text-xs font-normal text-slate-400">(tú)</span>}</p><p className="truncate text-xs text-slate-500">{u.email}</p></div></div></td>
+                  <td className="px-4 py-3"><div className="flex items-center gap-3"><InitialsAvatar name={u.name} /><div className="min-w-0"><p className="truncate font-medium text-slate-900">{u.name}{u.id === me && <span className="ml-2 text-xs font-normal text-slate-400">(tú)</span>}{u.active === false && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200">Inactivo</span>}</p><p className="truncate text-xs text-slate-500">{u.email}</p></div></div></td>
                   <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${ROLE_PILL[u.role?.name || "TEACHER"]}`}>{ROLE_LABEL[u.role?.name || "TEACHER"]}</span></td>
                   <td className="px-4 py-3 text-slate-600">{u.career?.name}</td>
                   <td className="px-4 py-3 text-right text-slate-600">{u._count?.createdProjects ?? 0}</td>
@@ -192,6 +193,12 @@ export default function UsersAdmin() {
               <select id="u-career" className={selectCls} value={form.careerId} onChange={(e) => set("careerId", e.target.value)}>
                 {careers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select></div>
+            {dialog === "edit" && editing?.id !== me && (
+              <label className="flex items-start gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-700 sm:col-span-2">
+                <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
+                <span>Cuenta activa. Si la desactivas no podrá entrar, se cerrarán sus sesiones y deja libres sus niveles del período activo.</span>
+              </label>
+            )}
             {dialog === "create" ? (
               <p className="flex gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600 sm:col-span-2">
                 <KeyRound className="mt-0.5 size-4 shrink-0 text-amber-600" />

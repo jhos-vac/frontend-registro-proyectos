@@ -14,7 +14,7 @@ const list = (v: string) => v.split(/[,;\n]+/).map((x) => x.trim()).filter(Boole
 /** Objetivos y entregables: uno por línea o separados por punto y coma (pueden llevar comas). */
 const items = (v: string) => v.split(/[;\n]+/).map((x) => x.trim()).filter(Boolean)
 
-const COLUMNS = ["nombre", "descripcion", "carrera", "nivel", "modalidad", "estudiantes", "resumen", "problema", "objetivos", "entregables"] as const
+const COLUMNS = ["nombre", "descripcion", "carrera", "nivel", "modalidad", "estudiantes", "resumen", "problema", "objetivos", "entregables", "habilidades"] as const
 
 /**
  * BE-11 / FE-18: el docente descarga una plantilla Excel, la llena con sus proyectos
@@ -54,6 +54,7 @@ export function BulkProjectsDialog({ open, onOpenChange, isAdmin, onDone }: {
       modalidad: "grupal",
       estudiantes: "0102030405, 0106070809",
       resumen: "", problema: "", objetivos: "Registrar productos; Generar reportes", entregables: "Informe; Presentación",
+      habilidades: "React, PostgreSQL, inventarios",
     }
     const ws = XLSX.utils.json_to_sheet([example], { header: [...COLUMNS] })
     ws["!cols"] = COLUMNS.map((c) => ({ wch: c === "descripcion" || c === "estudiantes" ? 45 : c === "nombre" ? 35 : 16 }))
@@ -64,6 +65,7 @@ export function BulkProjectsDialog({ open, onOpenChange, isAdmin, onDone }: {
       ["modalidad: individual (exactamente 1 estudiante) o grupal (de 2 a " + MAX_STUDENTS + " estudiantes)."],
       ["estudiantes: cédulas (o correos institucionales) separadas por coma. Deben estar registrados en Estudiantes, en la misma carrera y nivel."],
       ["objetivos y entregables (opcionales): separados por punto y coma."],
+      ["habilidades (opcional): habilidades o palabras clave del proyecto (tecnologías, temas), separadas por coma. Las que no existen se crean."],
       ["Si una fila tiene un error, no se registra ningún proyecto: corrige y vuelve a subir el archivo."],
       [],
       ["Carreras y niveles en los que puedes registrar", ""],
@@ -98,6 +100,7 @@ export function BulkProjectsDialog({ open, onOpenChange, isAdmin, onDone }: {
             summary: row.resumen || undefined, problems: row.problema || undefined,
             objectives: row.objetivos ? items(row.objetivos) : undefined,
             deliverables: row.entregables ? items(row.entregables) : undefined,
+            skills: list(row.habilidades || row["palabras clave"] || row["habilidades o palabras clave"] || ""),
           }
         })
       if (!projects.length) throw new Error("El archivo no tiene proyectos.")

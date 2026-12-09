@@ -11,6 +11,7 @@ export type AppUser = {
   role?: Role
   career?: Career
   _count?: { createdProjects: number }
+  active?: boolean
   createdAt?: string
 }
 

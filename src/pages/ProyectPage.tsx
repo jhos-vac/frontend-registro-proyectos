@@ -94,6 +94,7 @@ type Project = {
   description: string
   status: string
   objectives: string[]
+  previousObjectives?: string[]
   problems: string
   summary: string
   cycle: string
@@ -184,6 +185,7 @@ const ProyectPage = () => {
   const [branchName, setBranchName] = useState("")
   const [branchPeriod, setBranchPeriod] = useState("")
   const [branchLevel, setBranchLevel] = useState("")
+  const [branchObjectives, setBranchObjectives] = useState("")
   // El docente ve los proyectos de todas las carreras; el primer filtro es su propia carrera
   const myCareerId = (currentUser as any)?.careerId as string | undefined
   const [filterCareer, setFilterCareer] = useState(() => (myRole === 'TEACHER' && myCareerId) || "");
@@ -586,6 +588,7 @@ const ProyectPage = () => {
   const openBranchDialog = (project: Project) => {
     setBranchTarget(project)
     setBranchName(`${project.name} (continuación)`)
+    setBranchObjectives("")
     setBranchPeriod(activePeriod)
     const allowed = formLevels(project.careerId)
     setBranchLevel(String(project.level && allowed.includes(project.level) ? project.level : (allowed[0] ?? "")))
@@ -595,7 +598,10 @@ const ProyectPage = () => {
     if (!branchTarget) return
     setLoading(true)
     try {
-      const res = await api.post(`/api/projects/${branchTarget.id}/branch`, { name: branchName.trim() || undefined, academic_period: branchPeriod || undefined, level: branchLevel ? Number(branchLevel) : undefined })
+      const res = await api.post(`/api/projects/${branchTarget.id}/branch`, {
+        name: branchName.trim() || undefined, academic_period: branchPeriod || undefined, level: branchLevel ? Number(branchLevel) : undefined,
+        objectives: branchObjectives.split("\n").map((l) => l.trim()).filter(Boolean),
+      })
       setBranchTarget(null)
       setReturnTo(null)
       setLoading(false)
@@ -803,7 +809,7 @@ const ProyectPage = () => {
       <StudentPicker careerId={form.watch("careerId")} level={Number(form.watch("level")) || null} modality={modality} onModality={(m) => { setModality(m); setStudentsErr(null) }}
         value={selectedStudents} onChange={(ids) => { setSelectedStudents(ids); setStudentsErr(null) }} error={studentsErr} />
       <div className="md:col-span-2 bg-white p-4 rounded-lg border border-slate-200">
-        <Label className="text-brand-700 font-bold mb-3 block items-center gap-2"><Code2 className="w-4 h-4" /> Habilidades Requeridas</Label>
+        <Label className="text-brand-700 font-bold mb-3 block items-center gap-2"><Code2 className="w-4 h-4" /> Habilidades o palabras clave</Label>
         <div className="relative mb-3">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
           <Input value={skillSearch} onChange={(e) => setSkillSearch(e.target.value)} type="text" placeholder="Buscar habilidad..." className="pl-9 bg-slate-50 border-slate-300 text-slate-900 text-sm h-9" />
@@ -936,7 +942,7 @@ const ProyectPage = () => {
                 {(
                   <Dialog open={isSkillsManagerOpen} onOpenChange={setIsSkillsManagerOpen}>
                     <DialogTrigger asChild>
-                      <Button size="sm" className="bg-white text-brand-700 border border-brand-200 hover:bg-brand-50 font-semibold gap-2"><Zap className="w-4 h-4" /> Gestionar Habilidades</Button>
+                      <Button size="sm" className="bg-white text-brand-700 border border-brand-200 hover:bg-brand-50 font-semibold gap-2"><Zap className="w-4 h-4" /> Habilidades o palabras clave</Button>
                     </DialogTrigger>
                     <DialogContent className="w-[95vw] max-w-sm bg-white border-slate-200 text-slate-900 flex flex-col max-h-[80vh]">
                       <DialogHeader className="flex flex-col gap-2 pr-3.5">
@@ -969,7 +975,7 @@ const ProyectPage = () => {
                   <TableHeader className="bg-white">
                     <TableRow className="border-slate-200 hover:bg-white">
                       <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold min-w-[320px]">Proyecto</TableHead>
-                      <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Tecnologías</TableHead>
+                      <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Palabras clave</TableHead>
                       <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold min-w-[140px]">Estado y período</TableHead>
                       <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold text-right">Acciones</TableHead>
                     </TableRow>
@@ -1076,11 +1082,11 @@ const ProyectPage = () => {
         <DialogContent className="bg-slate-50 border-slate-200 text-slate-900 z-[80] max-w-sm"><DialogHeader><DialogTitle className="flex items-center gap-2 text-red-600"><AlertTriangle className="w-5 h-5" /> Eliminar</DialogTitle><DialogDescription className="text-slate-500 mt-2">¿Eliminar <span className="text-slate-900 font-bold">"{skillToDelete?.name}"</span>?</DialogDescription></DialogHeader><DialogFooter className="mt-4 gap-2 sm:gap-0"><Button variant="ghost" onClick={() => setSkillToDelete(null)}>Cancelar</Button><Button className="bg-red-600 hover:bg-red-700" onClick={handleDeleteSkill}>Eliminar</Button></DialogFooter></DialogContent>
       </Dialog>
       <Dialog open={!!branchTarget} onOpenChange={(open) => { if (!open) { setBranchTarget(null); backToDetail() } }}>
-        <DialogContent className="bg-slate-50 border-slate-200 text-slate-900 z-[100] max-w-md">
+        <DialogContent className="bg-slate-50 border-slate-200 text-slate-900 z-[100] max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-brand-700"><GitBranch className="w-5 h-5" /> Continuar proyecto</DialogTitle>
             <DialogDescription className="text-slate-500">
-              Se creará un proyecto nuevo enlazado a <span className="font-semibold text-slate-900">{branchTarget?.name}</span>, con su problemática, objetivos y tecnologías como punto de partida. El original no se modifica. Después de crearla, edítala para asignar sus estudiantes.
+              Se creará un proyecto nuevo enlazado a <span className="font-semibold text-slate-900">{branchTarget?.name}</span>, con su problemática y palabras clave como punto de partida. Los objetivos anteriores se conservan y agregas los nuevos de esta etapa. El original no se modifica. Después de crearla, edítala para asignar sus estudiantes.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
@@ -1098,10 +1104,22 @@ const ProyectPage = () => {
             <select id="branch-level" value={branchLevel} onChange={(e) => setBranchLevel(e.target.value)} className="w-full h-9 rounded-md bg-white border border-slate-300 text-sm text-slate-900 px-3">
               {(branchTarget ? formLevels(branchTarget.careerId) : []).map((l) => (<option key={l} value={l}>{levelLabel(l)}</option>))}
             </select>
+            {(() => {
+              const prev = [...(branchTarget?.previousObjectives ?? []), ...(branchTarget?.objectives ?? [])]
+              return prev.length > 0 && (
+                <div className="mt-3 rounded-md border border-slate-200 bg-white p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Objetivos anteriores (se conservan)</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-slate-600">{prev.map((o, i) => <li key={i} className="break-words">{o}</li>)}</ul>
+                </div>
+              )
+            })()}
+            <Label htmlFor="branch-objectives" className="mt-3 block">Objetivos nuevos de esta etapa</Label>
+            <Textarea id="branch-objectives" value={branchObjectives} onChange={(e) => setBranchObjectives(e.target.value)} rows={4}
+              placeholder={"Un objetivo por línea.\nEj.: Integrar pagos en línea"} className="bg-white border-slate-300" />
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setBranchTarget(null); backToDetail() }}>Cancelar</Button>
-            <Button onClick={handleBranch} disabled={loading || !branchName.trim()} className="gap-2"><GitBranch className="w-4 h-4" /> Crear continuación</Button>
+            <Button onClick={handleBranch} disabled={loading || !branchName.trim() || !branchObjectives.trim()} className="gap-2"><GitBranch className="w-4 h-4" /> Crear continuación</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

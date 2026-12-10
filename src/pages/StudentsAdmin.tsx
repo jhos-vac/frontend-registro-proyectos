@@ -215,17 +215,17 @@ export default function StudentsAdmin() {
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wider text-slate-500">
-              <tr><th className="px-4 py-3">Estudiante</th><th className="px-4 py-3">Carrera</th><th className="px-4 py-3">Nivel</th><th className="px-4 py-3">Grupo</th><th className="px-4 py-3">Período</th><th className="px-4 py-3 text-right">Proyectos</th><th className="px-4 py-3 text-right">Acciones</th></tr>
+              <tr><th className="px-4 py-3">Estudiante</th><th className="hidden md:table-cell px-4 py-3">Carrera</th><th className="hidden md:table-cell px-4 py-3">Nivel</th><th className="hidden md:table-cell px-4 py-3">Grupo</th><th className="hidden md:table-cell px-4 py-3">Período</th><th className="hidden md:table-cell px-4 py-3 text-right">Proyectos</th><th className="px-4 py-3 text-right">Acciones</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {rows.map((s) => (
                 <tr key={s.id}>
-                  <td className="px-4 py-3"><div className="flex items-center gap-3"><InitialsAvatar name={s.name} /><div className="min-w-0"><p className="truncate font-medium text-slate-900">{s.name}</p><p className="truncate text-xs text-slate-500">{[s.cedula, s.email].filter(Boolean).join(" · ")}</p></div></div></td>
-                  <td className="px-4 py-3 text-slate-600">{s.career?.name}</td>
-                  <td className="px-4 py-3 text-slate-600">{levelLabel(s.level)}</td>
-                  <td className="px-4 py-3 text-slate-600">{s.group || "—"}</td>
-                  <td className="px-4 py-3 text-slate-600">{s.academicPeriod || "—"}</td>
-                  <td className="px-4 py-3 text-right text-slate-600">{s._count?.projects ?? 0}</td>
+                  <td className="px-4 py-3"><div className="flex items-center gap-3"><InitialsAvatar name={s.name} /><div className="min-w-0 max-w-[10rem] sm:max-w-none"><p className="truncate font-medium text-slate-900">{s.name}</p><p className="truncate text-xs text-slate-500">{[s.cedula, s.email].filter(Boolean).join(" · ")}</p><p className="mt-0.5 text-xs text-slate-500 md:hidden">{[s.career?.name, levelLabel(s.level), s.group && `Grupo ${s.group}`, `${s._count?.projects ?? 0} proyecto${(s._count?.projects ?? 0) === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</p></div></div></td>
+                  <td className="hidden md:table-cell px-4 py-3 text-slate-600">{s.career?.name}</td>
+                  <td className="hidden md:table-cell px-4 py-3 text-slate-600">{levelLabel(s.level)}</td>
+                  <td className="hidden md:table-cell px-4 py-3 text-slate-600">{s.group || "—"}</td>
+                  <td className="hidden md:table-cell px-4 py-3 text-slate-600">{s.academicPeriod || "—"}</td>
+                  <td className="hidden md:table-cell px-4 py-3 text-right text-slate-600">{s._count?.projects ?? 0}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
                       <Button variant="ghost" size="icon" aria-label={`Editar ${s.name}`} onClick={() => openEdit(s)}><Pencil className="size-4" /></Button>

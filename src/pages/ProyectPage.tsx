@@ -41,7 +41,9 @@ import {
   User,
   Eye,
   EyeOff,
-  FileSpreadsheet
+  FileSpreadsheet,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Label } from "@/components/ui/label"
@@ -67,6 +69,15 @@ import { BulkProjectsDialog } from "@/components/projects/BulkProjectsDialog"
 import { LEVELS, levelLabel } from "@/lib/status"
 import { MODALITY_LABEL, apiError, type Cohort, type Modality, type ProjectStudent } from "@/lib/types"
 import { GitBranch } from "lucide-react"
+
+/** FE-07: el formulario de proyecto se llena por pasos; cada paso valida sus campos antes de avanzar. */
+const FORM_STEPS = [
+  { title: "Datos del proyecto", fields: ["name", "description", "summary"] },
+  { title: "Ubicación académica", fields: ["cycle", "academic_period", "careerId", "level"] },
+  { title: "Estudiantes", fields: [] },
+  { title: "Objetivos y palabras clave", fields: ["objectives", "deliverables"] },
+] as const
+const STUDENTS_STEP = 2
 
 const skillSchema = z.object({
   name: z.string().min(1, "El nombre es obligatorio"),
@@ -234,6 +245,11 @@ const ProyectPage = () => {
   const [selectedStudents, setSelectedStudents] = useState<string[]>([])
   const [modality, setModality] = useState<Modality>('individual')
   const [studentsErr, setStudentsErr] = useState<string | null>(null)
+  const [formStep, setFormStep] = useState(0)
+  // Cada vez que se abre el formulario empieza en el primer paso
+  useEffect(() => { if (isCreateOpen || isEditOpen) setFormStep(0) }, [isCreateOpen, isEditOpen])
+  // Si al guardar faltan estudiantes, se vuelve a ese paso para mostrar el error
+  useEffect(() => { if (studentsErr) setFormStep(STUDENTS_STEP) }, [studentsErr])
 
   const [activeTab, setActiveTab] = useState<"mine" | "community">("mine")
   const [editingSkill, setEditingSkill] = useState<Skill | null>(null)
@@ -749,8 +765,58 @@ const ProyectPage = () => {
   const formLevels = (careerId: string): number[] =>
     myRole === 'ADMIN' ? [...LEVELS] : cohorts.filter((x) => x.careerId === careerId).map((x) => x.level).sort()
 
+  /** Indicador de pasos; se puede saltar a cualquiera (al guardar se valida todo). */
+  const renderStepper = () => (
+    <ol className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-4" aria-label="Pasos del formulario">
+      {FORM_STEPS.map((st, i) => (
+        <li key={st.title}>
+          <button type="button" onClick={() => setFormStep(i)} aria-current={i === formStep ? "step" : undefined}
+            className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors ${i === formStep ? "border-brand-600 bg-brand-50 font-semibold text-brand-800" : i < formStep ? "border-slate-200 bg-white text-slate-700 hover:border-brand-600" : "border-slate-200 bg-white text-slate-500 hover:border-brand-600"}`}>
+            <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] ${i < formStep ? "bg-brand-600 text-white" : i === formStep ? "bg-brand-700 text-white" : "bg-slate-200 text-slate-600"}`}>
+              {i < formStep ? <Check className="size-3" /> : i + 1}
+            </span>
+            <span className="leading-tight">{st.title}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  )
+
+  type StepForm = { trigger: (fields: (typeof FORM_STEPS)[number]["fields"][number][]) => Promise<boolean> }
+  const nextStep = async (form: StepForm) => {
+    const ok = await form.trigger([...FORM_STEPS[formStep].fields])
+    if (!ok) return
+    if (formStep === STUDENTS_STEP) {
+      const sErr = studentsError(modality, selectedStudents)
+      setStudentsErr(sErr)
+      if (sErr) return
+    }
+    setFormStep((s) => Math.min(s + 1, FORM_STEPS.length - 1))
+  }
+
+  /** Al guardar con errores de validación, se abre el primer paso que tenga alguno. */
+  const onInvalid = (errors: Record<string, unknown>) => {
+    const i = FORM_STEPS.findIndex((st) => st.fields.some((f) => f in errors))
+    if (i >= 0) setFormStep(i)
+  }
+
+  /** Pie del formulario: Anterior / Siguiente y, en el último paso, guardar. */
+  const renderStepFooter = (form: StepForm, submitLabel: string, onCancel: () => void) => (
+    <DialogFooter className="gap-2 sm:justify-between">
+      <Button type="button" variant="ghost" className="hover:bg-slate-100" onClick={onCancel}>Cancelar</Button>
+      <div className="flex gap-2">
+        {formStep > 0 && <Button type="button" variant="outline" className="gap-1" onClick={() => setFormStep((s) => s - 1)}><ChevronLeft className="size-4" /> Anterior</Button>}
+        {formStep < FORM_STEPS.length - 1
+          ? <Button type="button" className="gap-1 bg-brand-700 hover:bg-brand-800" onClick={() => nextStep(form)}>Siguiente <ChevronRight className="size-4" /></Button>
+          : <Button type="submit" className="bg-brand-700 hover:bg-brand-800" disabled={loading}>{loading ? "Guardando..." : submitLabel}</Button>}
+      </div>
+    </DialogFooter>
+  )
+
   const renderFormFields = (form: any) => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+      <p className="md:col-span-2 text-xs font-medium uppercase tracking-wider text-slate-500">Paso {formStep + 1} de {FORM_STEPS.length}: {FORM_STEPS[formStep].title}</p>
+      {formStep === 0 && (<>
       <FormField control={form.control} name="name" render={({ field }) => (
         <FormItem className="md:col-span-2"><FormLabel className="text-slate-400">Nombre del Proyecto</FormLabel><FormControl><Textarea className="bg-white border-slate-300 mt-1" {...field} /></FormControl><FormMessage className="text-red-600 text-xs" /></FormItem>
       )} />
@@ -761,6 +827,8 @@ const ProyectPage = () => {
         <FormItem className="md:col-span-2"><FormLabel className="text-slate-400">Resumen</FormLabel><FormControl><Textarea className="bg-white border-slate-300 mt-1" {...field} /></FormControl><FormMessage className="text-red-600 text-xs" /></FormItem>
       )} />
 
+      </>)}
+      {formStep === 1 && (<>
       <FormField control={form.control} name="cycle" render={({ field }) => (
         <FormItem>
           <div className="flex items-center justify-between h-8 mb-1">
@@ -806,8 +874,12 @@ const ProyectPage = () => {
         <FormItem><FormLabel className="text-slate-400">Nivel</FormLabel><FormControl><select className="w-full mt-1 h-9 rounded-md bg-white border border-slate-300 text-sm text-slate-900 px-3" {...field} onChange={(e) => { field.onChange(e); setSelectedStudents([]) }}><option value="">Seleccionar nivel...</option>{formLevels(form.watch("careerId")).map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}</select></FormControl><FormMessage className="text-red-600 text-xs" /></FormItem>
       )} />
       {myRole === 'TEACHER' && cohorts.length === 0 && <p className="md:col-span-2 text-xs text-amber-600">Aún no tienes carreras ni niveles asignados: pide al administrador que te asigne para registrar proyectos.</p>}
+      </>)}
+      {formStep === 2 && (<>
       <StudentPicker careerId={form.watch("careerId")} level={Number(form.watch("level")) || null} modality={modality} onModality={(m) => { setModality(m); setStudentsErr(null) }}
         value={selectedStudents} onChange={(ids) => { setSelectedStudents(ids); setStudentsErr(null) }} error={studentsErr} />
+      </>)}
+      {formStep === 3 && (<>
       <div className="md:col-span-2 bg-white p-4 rounded-lg border border-slate-200">
         <Label className="text-brand-700 font-bold mb-3 block items-center gap-2"><Code2 className="w-4 h-4" /> Habilidades o palabras clave</Label>
         <div className="relative mb-3">
@@ -833,6 +905,7 @@ const ProyectPage = () => {
       <FormField control={form.control} name="deliverables" render={({ field }) => (
         <FormItem className="md:col-span-2"><FormLabel className="text-slate-400">Entregables (Texto)</FormLabel><FormControl><Textarea className="bg-white border-slate-300 mt-1 h-32" placeholder="- Entregable 1&#10;" {...field} /></FormControl><FormMessage className="text-red-600 text-xs" /></FormItem>
       )} />
+      </>)}
       {/* CAMPO DE ESTADO ELIMINADO TANTO PARA EDITAR COMO PARA CREAR */}
     </div>
   )
@@ -878,15 +951,12 @@ const ProyectPage = () => {
                     </Button>
                   </DialogTrigger>
                   <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto bg-slate-50 border-slate-200 text-slate-900">
-                    <DialogHeader><DialogTitle className="text-xl font-bold text-brand-700">Crear nuevo proyecto</DialogTitle></DialogHeader>
+                    <DialogHeader><DialogTitle className="text-xl font-bold text-brand-700">Crear nuevo proyecto</DialogTitle>{renderStepper()}</DialogHeader>
                     <Form {...createProjectForm}>
-                      <form onSubmit={createProjectForm.handleSubmit(handleCreateProyect)}>
+                      <form onSubmit={createProjectForm.handleSubmit(handleCreateProyect, onInvalid)}>
                         {renderFormFields(createProjectForm)}
-                        <SimilarProjectsHint name={createProjectForm.watch("name")} description={createProjectForm.watch("description")} />
-                        <DialogFooter>
-                          <Button type="button" variant="ghost" className="hover:bg-slate-100" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
-                          <Button type="submit" className="bg-brand-700 hover:bg-brand-800" disabled={loading}>{loading ? "Creando..." : "Guardar Proyecto"}</Button>
-                        </DialogFooter>
+                        {formStep === 0 && <SimilarProjectsHint name={createProjectForm.watch("name")} description={createProjectForm.watch("description")} />}
+                        {renderStepFooter(createProjectForm, "Guardar proyecto", () => setIsCreateOpen(false))}
                       </form>
                     </Form>
                   </DialogContent>
@@ -1063,14 +1133,11 @@ const ProyectPage = () => {
 
       <Dialog open={isEditOpen} onOpenChange={(o) => { setIsEditOpen(o); if (!o) backToDetail() }}>
         <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto bg-slate-50 border-slate-200 text-slate-900 z-[90]">
-          <DialogHeader><DialogTitle className="text-xl font-bold text-brand-700">Editar Proyecto</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="text-xl font-bold text-brand-700">Editar Proyecto</DialogTitle>{renderStepper()}</DialogHeader>
           <Form {...editProjectForm}>
-            <form onSubmit={editProjectForm.handleSubmit(handleEditProyect)}>
+            <form onSubmit={editProjectForm.handleSubmit(handleEditProyect, onInvalid)}>
                 {renderFormFields(editProjectForm)}
-                <DialogFooter>
-                    <Button type="button" variant="ghost" className="hover:bg-slate-100" onClick={() => { setIsEditOpen(false); backToDetail() }}>Cancelar</Button>
-                    <Button type="submit" disabled={loading}>Guardar Cambios</Button>
-                </DialogFooter>
+                {renderStepFooter(editProjectForm, "Guardar cambios", () => { setIsEditOpen(false); backToDetail() })}
             </form>
           </Form>
         </DialogContent>

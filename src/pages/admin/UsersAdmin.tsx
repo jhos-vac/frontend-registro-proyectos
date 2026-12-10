@@ -144,15 +144,15 @@ export default function UsersAdmin() {
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wider text-slate-500">
-              <tr><th className="px-4 py-3">Usuario</th><th className="px-4 py-3">Rol</th><th className="px-4 py-3">Carrera</th><th className="px-4 py-3 text-right">Proyectos</th><th className="px-4 py-3 text-right">Acciones</th></tr>
+              <tr><th className="px-4 py-3">Usuario</th><th className="hidden md:table-cell px-4 py-3">Rol</th><th className="hidden md:table-cell px-4 py-3">Carrera</th><th className="hidden md:table-cell px-4 py-3 text-right">Proyectos</th><th className="px-4 py-3 text-right">Acciones</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {rows.map((u) => (
                 <tr key={u.id}>
-                  <td className="px-4 py-3"><div className="flex items-center gap-3"><InitialsAvatar name={u.name} /><div className="min-w-0"><p className="truncate font-medium text-slate-900">{u.name}{u.id === me && <span className="ml-2 text-xs font-normal text-slate-400">(tú)</span>}{u.active === false && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200">Inactivo</span>}</p><p className="truncate text-xs text-slate-500">{u.email}</p></div></div></td>
-                  <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${ROLE_PILL[u.role?.name || "TEACHER"]}`}>{ROLE_LABEL[u.role?.name || "TEACHER"]}</span></td>
-                  <td className="px-4 py-3 text-slate-600">{u.career?.name}</td>
-                  <td className="px-4 py-3 text-right text-slate-600">{u._count?.createdProjects ?? 0}</td>
+                  <td className="px-4 py-3"><div className="flex items-center gap-3"><InitialsAvatar name={u.name} /><div className="min-w-0 max-w-[10rem] sm:max-w-none"><p className="truncate font-medium text-slate-900">{u.name}{u.id === me && <span className="ml-2 text-xs font-normal text-slate-400">(tú)</span>}{u.active === false && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200">Inactivo</span>}</p><p className="truncate text-xs text-slate-500">{u.email}</p><p className="mt-0.5 text-xs text-slate-500 md:hidden">{[ROLE_LABEL[u.role?.name || "TEACHER"], u.career?.name, `${u._count?.createdProjects ?? 0} proyectos`].filter(Boolean).join(" · ")}</p></div></div></td>
+                  <td className="hidden md:table-cell px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${ROLE_PILL[u.role?.name || "TEACHER"]}`}>{ROLE_LABEL[u.role?.name || "TEACHER"]}</span></td>
+                  <td className="hidden md:table-cell px-4 py-3 text-slate-600">{u.career?.name}</td>
+                  <td className="hidden md:table-cell px-4 py-3 text-right text-slate-600">{u._count?.createdProjects ?? 0}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
                       <Button variant="ghost" size="icon" aria-label={`Editar ${u.name}`} onClick={() => openEdit(u)}><Pencil className="size-4" /></Button>

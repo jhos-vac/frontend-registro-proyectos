@@ -86,7 +86,30 @@ export default function AssignmentsAdmin() {
               <p>{missing.length} combinaciones sin docente: los proyectos de esos estudiantes solo podrán ser revisados por un administrador.</p>
             </div>
           )}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          {/* FE-13: en móvil, una tarjeta por carrera con sus 4 niveles */}
+          <ul className="space-y-3 md:hidden">
+            {careers.map((c) => (
+              <li key={c.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                <p className="mb-3 font-medium text-slate-900">{c.name}</p>
+                <div className="space-y-2">
+                  {LEVELS.map((l) => {
+                    const a = current(c.id, l); const key = `${c.id}-${l}`
+                    return (
+                      <label key={l} className="flex items-center gap-3 text-sm">
+                        <span className="w-16 shrink-0 text-slate-500">{levelLabel(l)}</span>
+                        <select className={`${selectCls} ${a ? "" : "border-amber-300"}`} value={a?.teacher.id || ""} disabled={saving === key}
+                          onChange={(e) => change(c.id, l, e.target.value)} aria-label={`Docente de ${c.name}, ${levelLabel(l)}`}>
+                          <option value="">Sin asignar</option>
+                          {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                        </select>
+                      </label>
+                    )
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wider text-slate-500">
                 <tr><th className="px-4 py-3">Carrera</th>{LEVELS.map((l) => <th key={l} className="px-4 py-3">{levelLabel(l)}</th>)}</tr>

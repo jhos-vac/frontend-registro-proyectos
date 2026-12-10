@@ -1006,7 +1006,7 @@ const ProyectPage = () => {
         ) : (
           <div className="space-y-10">
             <div className="bg-slate-50 rounded-xl border border-slate-200 shadow-xl overflow-hidden">
-              <div className="p-4 border-b border-slate-200 bg-white flex justify-between items-center">
+              <div className="p-4 border-b border-slate-200 bg-white flex flex-wrap gap-3 justify-between items-center">
                 <h2 className="text-lg font-bold text-slate-900">Directorio Completo de Proyectos</h2>
 
                 {(
@@ -1044,9 +1044,9 @@ const ProyectPage = () => {
                 <Table>
                   <TableHeader className="bg-white">
                     <TableRow className="border-slate-200 hover:bg-white">
-                      <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold min-w-[320px]">Proyecto</TableHead>
-                      <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Palabras clave</TableHead>
-                      <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold min-w-[140px]">Estado y período</TableHead>
+                      <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold md:min-w-[320px]">Proyecto</TableHead>
+                      <TableHead className="hidden md:table-cell text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Palabras clave</TableHead>
+                      <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold min-w-[140px] hidden md:table-cell">Estado y período</TableHead>
                       <TableHead className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold text-right">Acciones</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1063,20 +1063,27 @@ const ProyectPage = () => {
                         // ORIGINAL: className={`... ${p.status === 'pendiente' ? 'bg-red-50 hover:bg-red-50' : 'hover:bg-slate-100' }`}
                         return (
                           <TableRow key={p.id} className="border-slate-200 transition-colors group align-top cursor-pointer hover:bg-slate-100" onClick={() => navigate(`/projects/${p.id}`)}>
-                            <TableCell className="py-4 align-top">
-                              <div className="flex items-start gap-3 min-w-[280px]">
+                            <TableCell className="py-4 align-top whitespace-normal">
+                              <div className="flex items-start gap-3 md:min-w-[280px]">
                                 <InitialsAvatar name={p.user?.name} className="mt-0.5" />
                                 <div className="min-w-0">
-                                  <p className="font-semibold text-slate-900 leading-tight group-hover:text-brand-700" title={p.name}>{p.name}</p>
+                                  <p className="font-semibold text-slate-900 leading-tight break-words group-hover:text-brand-700" title={p.name}>{p.name}</p>
                                   <p className="mt-0.5 text-xs text-slate-500">{p.user?.name || "Sin responsable"} · {careerName || "Sin carrera"}</p>
                                   {p.parent && (<p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-700"><GitBranch className="w-3 h-3" /> Continuación de {p.parent.name}</p>)}
                                   <p className="mt-1.5 text-sm text-slate-500 line-clamp-2 max-w-md">{p.description}</p>
                                   <p className="mt-1.5 text-[11px] text-slate-400">{[p.academic_period, p.cycle].filter(Boolean).join(" · ")}</p>
                                   {(p.students?.length ?? 0) > 0 && (<p className="mt-1 text-[11px] text-slate-500">{MODALITY_LABEL[p.modality || 'grupal']}: {p.students!.map((m) => m.student.name).join(", ")}</p>)}
+                                  {/* FE-13: en móvil, estado, nivel y palabras clave van aquí (sus columnas se ocultan) */}
+                                  <div className="mt-2 flex flex-wrap gap-1.5 md:hidden">
+                                    <StatusBadge status={p.status} startDate={p.startDate} endDate={p.endDate} />
+                                    {p.level ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{levelLabel(p.level)}</span> : null}
+                                    {mySkills.slice(0, 3).map(sk => (<Badge key={sk.id} variant="secondary" className="bg-brand-50 text-brand-800 border border-brand-100 text-[11px] px-2 py-0.5 font-medium">{sk.name}</Badge>))}
+                                    {mySkills.length > 3 && <span className="text-[11px] text-slate-500 self-center">+{mySkills.length - 3}</span>}
+                                  </div>
                                 </div>
                               </div>
                             </TableCell>
-                            <TableCell className="py-4 align-top">
+                            <TableCell className="hidden md:table-cell py-4 align-top">
                               {mySkills.length > 0 ? (
                                 <div className="flex flex-wrap gap-1.5 max-w-[260px]">
                                   {mySkills.slice(0, 4).map(sk => (<Badge key={sk.id} variant="secondary" className="bg-brand-50 text-brand-800 border border-brand-100 text-[11px] px-2 py-0.5 font-medium">{sk.name}</Badge>))}
@@ -1084,7 +1091,7 @@ const ProyectPage = () => {
                                 </div>
                               ) : (<span className="text-xs text-slate-400">Sin tecnologías</span>)}
                             </TableCell>
-                            <TableCell className="py-4 align-top">
+                            <TableCell className="hidden md:table-cell py-4 align-top">
                               <div className="space-y-3">
                                 {/* COMENTADO: Ya no se renderiza el badge de pendiente */}
                                 {/* {displayStatus === 'pendiente' ? (
@@ -1097,7 +1104,7 @@ const ProyectPage = () => {
                             </TableCell>
                             {(
                               <TableCell className="py-4 align-top text-right">
-                                <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex flex-col items-end gap-1 md:flex-row md:justify-end" onClick={(e) => e.stopPropagation()}>
                                   {/* COMENTADO: Botón de aprobar proyecto ya no es necesario */}
                                   {/* {isAdmin && p.status === 'pendiente' && (<Button size="icon" className="h-8 w-8 bg-green-600 hover:bg-green-700 text-white mr-2" onClick={(e) => handleApproveProject(e, p)}><Check className="w-4 h-4" /></Button>)} */}
                                   {formLevels(p.careerId).length > 0 && (<Button variant="ghost" size="icon" title="Continuar este proyecto" aria-label="Continuar este proyecto" className="h-8 w-8 text-brand-600 hover:text-brand-700 hover:bg-brand-50" onClick={() => openBranchDialog(p)}><GitBranch className="w-4 h-4" /></Button>)}

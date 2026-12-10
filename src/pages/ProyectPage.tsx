@@ -68,7 +68,7 @@ import { SimilarProjectsHint } from "@/components/projects/SimilarProjectsHint"
 import { BulkProjectsDialog } from "@/components/projects/BulkProjectsDialog"
 import { LEVELS, levelLabel } from "@/lib/status"
 import { MODALITY_LABEL, apiError, type Cohort, type Modality, type ProjectStudent } from "@/lib/types"
-import { GitBranch } from "lucide-react"
+import { GitBranch, LayoutGrid, List as ListIcon } from "lucide-react"
 
 /** FE-07: el formulario de proyecto se llena por pasos; cada paso valida sus campos antes de avanzar. */
 const FORM_STEPS = [
@@ -157,6 +157,9 @@ const ProyectPage = () => {
   const [projects, setProjects] = useState<Project[]>([])
   const [meta, setMeta] = useState<PageMeta | null>(null)
   const [page, setPage] = useState(1)
+  // FE-10: vista de lista (tabla) o cuadrícula (tarjetas); se recuerda en este navegador
+  const [view, setView] = useState<"lista" | "cuadricula">(() => (localStorage.getItem("projects-view") === "cuadricula" ? "cuadricula" : "lista"))
+  const changeView = (v: "lista" | "cuadricula") => { setView(v); localStorage.setItem("projects-view", v) }
   const [skills, setSkills] = useState<Skill[]>([])
   const [careers, setCareers] = useState<Career[]>([])
   const [user, setUser] = useState<UserType | null>(null)
@@ -681,6 +684,17 @@ const ProyectPage = () => {
   }
 
   const capitalizeFirst = (str: string) => str ? str.charAt(0).toUpperCase() + str.slice(1).toLowerCase() : "";
+  /** Botones de continuar, editar y eliminar de un proyecto (tabla y tarjetas). */
+  const renderActions = (p: (typeof projects)[number], cls: string) => (
+    <div className={cls} onClick={(e) => e.stopPropagation()}>
+                                  {/* COMENTADO: Botón de aprobar proyecto ya no es necesario */}
+                                  {/* {isAdmin && p.status === 'pendiente' && (<Button size="icon" className="h-8 w-8 bg-green-600 hover:bg-green-700 text-white mr-2" onClick={(e) => handleApproveProject(e, p)}><Check className="w-4 h-4" /></Button>)} */}
+                                  {formLevels(p.careerId).length > 0 && (<Button variant="ghost" size="icon" title="Continuar este proyecto" aria-label="Continuar este proyecto" className="h-8 w-8 text-brand-600 hover:text-brand-700 hover:bg-brand-50" onClick={() => openBranchDialog(p)}><GitBranch className="w-4 h-4" /></Button>)}
+                                  {canModify(p) && (<Button variant="ghost" size="icon" title="Editar" aria-label="Editar" className="h-8 w-8 text-brand-600 hover:text-brand-700 hover:bg-brand-50" onClick={() => loadProjectData(p)}><Pencil className="w-4 h-4" /></Button>)}
+                                  {canModify(p) && (<Dialog><DialogTrigger asChild><Button variant="ghost" size="icon" title="Eliminar" aria-label="Eliminar" className="h-8 w-8 text-red-600 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-4 h-4" /></Button></DialogTrigger><DialogContent className="bg-slate-50 border-slate-200 text-slate-900"><DialogHeader><DialogTitle>¿Eliminar Proyecto?</DialogTitle></DialogHeader><DialogDescription className="text-slate-500">Esta acción no se puede deshacer.</DialogDescription><DialogFooter><Button className="bg-red-600 hover:bg-red-700" onClick={(e) => handleDeleteProyect(e, p.id)}>Confirmar</Button></DialogFooter></DialogContent></Dialog>)}
+    </div>
+  )
+
   const filteredSkills = skills.filter(s => s.name.toLowerCase().includes(manageSkillSearch.toLowerCase()));
   const mySkillsList = filteredSkills.filter(s => s.createdById === userId);
   const otherSkillsList = filteredSkills.filter(s => s.createdById !== userId);
@@ -1009,6 +1023,11 @@ const ProyectPage = () => {
               <div className="p-4 border-b border-slate-200 bg-white flex flex-wrap gap-3 justify-between items-center">
                 <h2 className="text-lg font-bold text-slate-900">Directorio Completo de Proyectos</h2>
 
+                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex rounded-md border border-slate-200 bg-white p-0.5" role="group" aria-label="Vista">
+                  <Button type="button" variant="ghost" size="icon" title="Vista de lista" aria-label="Vista de lista" aria-pressed={view === "lista"} className={`h-8 w-8 ${view === "lista" ? "bg-slate-100 text-brand-700" : "text-slate-500"}`} onClick={() => changeView("lista")}><ListIcon className="w-4 h-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" title="Vista de cuadrícula" aria-label="Vista de cuadrícula" aria-pressed={view === "cuadricula"} className={`h-8 w-8 ${view === "cuadricula" ? "bg-slate-100 text-brand-700" : "text-slate-500"}`} onClick={() => changeView("cuadricula")}><LayoutGrid className="w-4 h-4" /></Button>
+                </div>
                 {(
                   <Dialog open={isSkillsManagerOpen} onOpenChange={setIsSkillsManagerOpen}>
                     <DialogTrigger asChild>
@@ -1039,7 +1058,41 @@ const ProyectPage = () => {
                     </DialogContent>
                   </Dialog>
                 )}
+                </div>
               </div>
+              {view === "cuadricula" ? (
+                projects.length === 0 ? (<p className="h-32 flex items-center justify-center text-slate-500">No se encontraron proyectos.</p>) : (
+                <ul className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {projects.map((p) => {
+                    const careerName = careers.find((c) => c.id === p.careerId)?.name;
+                    const mySkills = getProjectSkillsDisplay(p);
+                    return (
+                      <li key={p.id} className="group flex cursor-pointer flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-brand-600" onClick={() => navigate(`/projects/${p.id}`)}>
+                        <div className="flex items-start gap-3">
+                          <InitialsAvatar name={p.user?.name} className="mt-0.5" />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold leading-tight text-slate-900 break-words group-hover:text-brand-700" title={p.name}>{p.name}</p>
+                            <p className="mt-0.5 text-xs text-slate-500">{p.user?.name || "Sin responsable"} · {careerName || "Sin carrera"}</p>
+                          </div>
+                        </div>
+                        {p.parent && (<p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand-700"><GitBranch className="w-3 h-3" /> Continuación de {p.parent.name}</p>)}
+                        <p className="mt-2 text-sm text-slate-500 line-clamp-3">{p.description}</p>
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          <StatusBadge status={p.status} startDate={p.startDate} endDate={p.endDate} />
+                          {p.level ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{levelLabel(p.level)}</span> : null}
+                          {mySkills.slice(0, 3).map(sk => (<Badge key={sk.id} variant="secondary" className="bg-brand-50 text-brand-800 border border-brand-100 text-[11px] px-2 py-0.5 font-medium">{sk.name}</Badge>))}
+                          {mySkills.length > 3 && <span className="text-[11px] text-slate-500 self-center">+{mySkills.length - 3}</span>}
+                        </div>
+                        <div className="mt-auto flex items-end justify-between gap-2 border-t border-slate-100 pt-3 mt-4">
+                          <p className="text-[11px] text-slate-400">{[p.academic_period, p.cycle].filter(Boolean).join(" · ") || "—"}</p>
+                          {renderActions(p, "flex gap-1")}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+                )
+              ) : (
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader className="bg-white">
@@ -1104,13 +1157,7 @@ const ProyectPage = () => {
                             </TableCell>
                             {(
                               <TableCell className="py-4 align-top text-right">
-                                <div className="flex flex-col items-end gap-1 md:flex-row md:justify-end" onClick={(e) => e.stopPropagation()}>
-                                  {/* COMENTADO: Botón de aprobar proyecto ya no es necesario */}
-                                  {/* {isAdmin && p.status === 'pendiente' && (<Button size="icon" className="h-8 w-8 bg-green-600 hover:bg-green-700 text-white mr-2" onClick={(e) => handleApproveProject(e, p)}><Check className="w-4 h-4" /></Button>)} */}
-                                  {formLevels(p.careerId).length > 0 && (<Button variant="ghost" size="icon" title="Continuar este proyecto" aria-label="Continuar este proyecto" className="h-8 w-8 text-brand-600 hover:text-brand-700 hover:bg-brand-50" onClick={() => openBranchDialog(p)}><GitBranch className="w-4 h-4" /></Button>)}
-                                  {canModify(p) && (<Button variant="ghost" size="icon" title="Editar" aria-label="Editar" className="h-8 w-8 text-brand-600 hover:text-brand-700 hover:bg-brand-50" onClick={() => loadProjectData(p)}><Pencil className="w-4 h-4" /></Button>)}
-                                  {canModify(p) && (<Dialog><DialogTrigger asChild><Button variant="ghost" size="icon" title="Eliminar" aria-label="Eliminar" className="h-8 w-8 text-red-600 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-4 h-4" /></Button></DialogTrigger><DialogContent className="bg-slate-50 border-slate-200 text-slate-900"><DialogHeader><DialogTitle>¿Eliminar Proyecto?</DialogTitle></DialogHeader><DialogDescription className="text-slate-500">Esta acción no se puede deshacer.</DialogDescription><DialogFooter><Button className="bg-red-600 hover:bg-red-700" onClick={(e) => handleDeleteProyect(e, p.id)}>Confirmar</Button></DialogFooter></DialogContent></Dialog>)}
-                                </div>
+                                {renderActions(p, "flex flex-col items-end gap-1 md:flex-row md:justify-end")}
                               </TableCell>
                             )}
                           </TableRow>
@@ -1120,6 +1167,7 @@ const ProyectPage = () => {
                   </TableBody>
                 </Table>
               </div>
+              )}
               {meta && meta.total > 0 && (
                 <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">
                   <span>{meta.total} proyectos · página {page} de {Math.max(meta.totalPages, 1)}</span>
